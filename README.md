@@ -86,7 +86,7 @@ Then open `http://localhost:8000/index.html`.
 
 ## Team
 
-- **Nattaphop Kao-ian** (6630611026) — Data Searching, Visualization, Coding & Hosting, EDA
-- **Kasidit Kasempitakpong** (6630611059) — Data Collection, Cleaning, Data Modeling, Automation
+- **Nattaphop Kao-ian** (6630611026) — Data Searching, Visualization, Webpage Coding, EDA
+- **Kasidit Kasempitakpong** (6630611059) — Data Collection, Cleaning, Data Modeling, Automation, Hosting
 
 **Advisor:** Asst. Prof. Dr. Panisa Treepong — College of Computing, Prince of Songkla University
