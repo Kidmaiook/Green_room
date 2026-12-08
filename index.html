@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" data-title-key="home.title">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Green Room — Stream Planning Console</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="brand-dot"></span> Green Room</div>
+    <nav class="topnav">
+      <a href="index.html" data-i18n="nav.overview">Overview</a>
+      <a href="games.html" data-i18n="nav.games">Call Sheet</a>
+      <a href="schedule.html" data-i18n="nav.board">Signal Board</a>
+      <a href="insights.html" data-i18n="nav.analysis">Deep Analysis</a>
+      <a href="about.html" data-i18n="nav.about">About Us</a>
+    </nav>
+    <div class="topbar-meta mono" id="topbarMeta" data-i18n="common.loading">loading&hellip;</div>
+    <div class="zoom-control" id="siteZoomControl"></div>
+    <div class="theme-toggle-wrap" id="themeToggleControl"></div>
+  </div>
+
+<section class="hero">
+    <div>
+      <div class="eyebrow" data-i18n="home.eyebrow">Stream planning console</div>
+      <h1 data-i18n-html="home.h1">Know what to <em>play</em>,<br>know when to <em>go live</em>.</h1>
+      <p class="sub" data-i18n="home.sub">Built from real Steam concurrent-player counts and Twitch stream snapshots.</p>
+      <div class="readouts" id="readouts"></div>
+    </div>
+
+    <div class="onair-card" id="onairCard">
+      <div class="onair-top">
+        <span class="onair-tag mono" id="onairTag">&mdash;</span>
+        <span class="onair-level mono" id="onairLevel"></span>
+      </div>
+      <div class="onair-verdict" id="onairVerdict" data-i18n="onair.reading">Reading the room&hellip;</div>
+      <div class="onair-source" id="onairSource"></div>
+      <div class="onair-basis" id="onairBasis"></div>
+      <div class="onair-clocks mono" id="onairClocks"></div>
+      <div class="onair-detail" id="onairDetail" data-i18n="onair.checking">Checking&hellip;</div>
+      <div class="onair-meter" id="onairMeter"></div>
+      <div class="onair-today" id="onairToday"></div>
+      <details class="info-details onair-info">
+        <summary data-i18n="onair.how_summary">How is "how crowded it is" calculated?</summary>
+        <div class="info-body">
+          <p data-i18n-html="onair.how_p1"></p>
+          <p data-i18n-html="onair.how_p2"></p>
+          <div class="score-legend">
+            <span class="score-legend-item"><span class="dot" style="background:var(--cue)"></span> <span data-i18n="onair.how_good"></span></span>
+            <span class="score-legend-item"><span class="dot" style="background:var(--amber)"></span> <span data-i18n="onair.how_mid"></span></span>
+            <span class="score-legend-item"><span class="dot" style="background:var(--tally)"></span> <span data-i18n="onair.how_low"></span></span>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+<section class="section">
+    <div class="section-head">
+      <div>
+        <h2 data-i18n="home.top_h2">Right now, the best opportunities are&hellip;</h2>
+        <p data-i18n="home.top_p"></p>
+      </div>
+    </div>
+    <div class="teaser-grid" id="teaserGrid"></div>
+  </section>
+
+<section class="section">
+    <div class="section-head"><div><h2 data-i18n="home.explore">Explore further</h2></div></div>
+    <div class="page-links">
+      <a class="page-link-card" href="games.html">
+        <div class="pl-eyebrow" data-i18n="home.card.games.eyebrow">Games</div>
+        <h3 data-i18n="home.card.games.title">The Call Sheet</h3>
+        <p data-i18n="home.card.games.p"></p>
+      </a>
+      <a class="page-link-card" href="schedule.html">
+        <div class="pl-eyebrow" data-i18n="home.card.timing.eyebrow">Timing</div>
+        <h3 data-i18n="home.card.timing.title">The Signal Board</h3>
+        <p data-i18n="home.card.timing.p"></p>
+      </a>
+      <a class="page-link-card" href="insights.html">
+        <div class="pl-eyebrow" data-i18n="home.card.method.eyebrow">Methodology</div>
+        <h3 data-i18n="home.card.method.title">Deep Analysis</h3>
+        <p data-i18n="home.card.method.p"></p>
+      </a>
+    </div>
+  </section>
+
+<section class="section">
+    <div class="section-head">
+      <div>
+        <h2 data-i18n="home.gpu_h2">Hardware market context</h2>
+        <p data-i18n="home.gpu_p"></p>
+      </div>
+      <div>
+        <div class="period-select-group">
+          <label for="gpuYearSelect" data-i18n="home.year">Year</label>
+          <select id="gpuYearSelect"></select>
+        </div>
+      </div>
+    </div>
+    <div class="gpu-grid" id="gpuGrid"></div>
+  </section>
+
+  <footer>
+
+    <p class="copyright" data-i18n="common.copyright">&copy; PSU Phuket</p>
+  </footer>
+</div>
+
+<script src="js/lang/en.js"></script>
+<script src="js/lang/th.js"></script>
+<script src="js/lang/es.js"></script>
+<script src="js/lang/de.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/download.js"></script>
+<script src="js/common.js"></script>
+<script src="js/scroll-fx.js"></script>
+<script src="js/home.js"></script>
+</body>
+</html>

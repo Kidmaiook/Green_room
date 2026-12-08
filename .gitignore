@@ -1,0 +1,46 @@
+# Raw Data & temp
+data/raw/
+data/monthly/
+raw_data/
+temp_private_repo/
+*_raw.*
+*.raw
+
+# Python / Jupyter / Cache / Logs / Temp
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.Python
+.ipynb_checkpoints/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.log
+*.tmp
+*.temp
+
+# Dependencies / Environment / Build
+venv/
+.venv/
+env/
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+build/
+
+# Editors / OS
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en" data-title-key="sched.title">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signal Board — Green Room</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="brand-dot"></span> Green Room</div>
+    <nav class="topnav">
+      <a href="index.html" data-i18n="nav.overview">Overview</a>
+      <a href="games.html" data-i18n="nav.games">Call Sheet</a>
+      <a href="schedule.html" data-i18n="nav.board">Signal Board</a>
+      <a href="insights.html" data-i18n="nav.analysis">Deep Analysis</a>
+      <a href="about.html" data-i18n="nav.about">About Us</a>
+    </nav>
+    <div class="topbar-meta mono" id="topbarMeta" data-i18n="common.loading">loading&hellip;</div>
+    <div class="zoom-control" id="siteZoomControl"></div>
+    <div class="theme-toggle-wrap" id="themeToggleControl"></div>
+  </div>
+
+  <section class="section" style="border-top:none; padding-top:36px;">
+    <div class="section-head">
+      <div>
+        <h2 data-i18n="sched.h2">The signal board</h2>
+        <p data-i18n="sched.p"></p>
+      </div>
+      <div>
+        <div class="period-controls" style="margin-bottom:0;">
+          <div class="period-select-group">
+            <label for="tzSelect" data-i18n="sched.tz">Timezone</label>
+            <select id="tzSelect">
+              <option value="time_of_day" data-i18n="sched.tz.local" selected>Time of day (local)</option>
+              <option value="standardized" data-i18n="sched.tz.utc">Standardized (UTC)</option>
+            </select>
+          </div>
+          <div class="period-select-group">
+            <label for="countrySelect" data-i18n="sched.region">Region</label>
+            <select id="countrySelect"><option value="ALL" data-i18n="common.all_regions">All regions</option></select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="period-controls" id="boardPeriodControls">
+      <div class="period-select-group">
+        <label for="boardYearSelect" data-i18n="ins.year">Year</label>
+        <select id="boardYearSelect"></select>
+      </div>
+      <div class="period-select-group">
+        <label for="boardMonthSelect" data-i18n="ins.month">Month</label>
+        <select id="boardMonthSelect"></select>
+      </div>
+      <div class="period-select-group">
+        <label for="boardDateSelect" data-i18n="sched.date">Date</label>
+        <select id="boardDateSelect"></select>
+      </div>
+      <div class="period-current mono" id="boardPeriodCurrent"></div>
+    </div>
+    <p class="filter-hint" id="boardPeriodHint" data-i18n="sched.period_hint"></p>
+    <p class="mode-note" id="boardPeriodSparse" style="display:none"></p>
+    <p class="mode-note" id="modeNote"></p>
+    <p class="filter-hint" data-i18n="sched.region_hint"></p>
+
+    <div class="board-wrap" id="boardHost">
+      <div class="board-side">
+        <div class="side-stat">
+          <div class="k" data-i18n="sched.best_day">Best day overall</div>
+          <div class="v" id="bestDayOverall">&mdash;</div>
+        </div>
+        <div class="side-stat">
+          <div class="k" id="bestHourLabel">Best hour overall (UTC)</div>
+          <div class="v" id="bestHourOverall">&mdash;</div>
+        </div>
+        <div class="side-stat">
+          <div class="legend">
+            <span data-i18n="sched.legend.quiet">Quiet</span>
+            <span class="sw" data-level="0"></span>
+            <span class="sw" data-level="1"></span>
+            <span class="sw" data-level="2"></span>
+            <span class="sw" data-level="3"></span>
+            <span class="sw" data-level="4"></span>
+            <span class="sw" data-level="5"></span>
+            <span data-i18n="sched.legend.open">Wide open</span>
+          </div>
+          <div class="legend-note" data-i18n="sched.legend_note"></div>
+        </div>
+      </div>
+      <div class="board">
+        <div class="board-grid" id="boardGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2 data-i18n="sched.modes_h">How the two modes differ</h2>
+        <p data-i18n="sched.modes_p"></p>
+      </div>
+    </div>
+
+    <details class="info-details" open>
+      <summary data-i18n="sched.time_h">Exactly how are times converted?</summary>
+      <div class="info-body">
+        <p id="timeP1"></p>
+        <p data-i18n-html="sched.time_p2"></p>
+        <ul class="time-example">
+          <li data-i18n="sched.time_ex1"></li>
+          <li data-i18n="sched.time_ex2"></li>
+          <li data-i18n="sched.time_ex3"></li>
+          <li data-i18n="sched.time_ex4"></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="info-details" open>
+      <summary data-i18n="sched.nodata_h">Where does "no data" come from?</summary>
+      <div class="info-body">
+        <p id="nodataP1"></p>
+        <p id="nodataP2"></p>
+        <div class="cov-title mono" data-i18n="sched.cov_title"></div>
+        <div class="cov-bars" id="covBars"></div>
+      </div>
+    </details>
+
+    <details class="info-details">
+      <summary data-i18n="sched.color_h">Exactly how is each cell's color calculated?</summary>
+      <div class="info-body">
+        <p data-i18n-html="sched.color_p1"></p>
+        <p data-i18n-html="sched.color_p2"></p>
+        <div class="score-legend">
+          <span class="score-legend-item"><span class="dot cue-1"></span> <span data-i18n="sched.color_l1"></span></span>
+          <span class="score-legend-item"><span class="dot cue-2"></span> <span data-i18n="sched.color_l2"></span></span>
+          <span class="score-legend-item"><span class="dot cue-3"></span> <span data-i18n="sched.color_l3"></span></span>
+        </div>
+        <p data-i18n="sched.color_p3"></p>
+      </div>
+    </details>
+  </section>
+
+  <footer>
+    <p data-i18n="sched.footer"></p>
+    <p class="copyright" data-i18n="common.copyright">&copy; PSU Phuket</p>
+  </footer>
+</div>
+
+<script src="js/lang/en.js"></script>
+<script src="js/lang/th.js"></script>
+<script src="js/lang/es.js"></script>
+<script src="js/lang/de.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/download.js"></script>
+<script src="js/common.js"></script>
+<script src="js/scroll-fx.js"></script>
+<script src="js/schedule.js"></script>
+</body>
+</html>

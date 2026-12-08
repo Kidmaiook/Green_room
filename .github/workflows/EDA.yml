@@ -1,0 +1,48 @@
+name: Analyze Data from Private Repo
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-summary:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Public Repo
+        uses: actions/checkout@v6
+
+      - name: Checkout Private Repo into temp folder
+        uses: actions/checkout@v6
+        with:
+          repository: Kidmaiook/game_analysis_data_collection
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: temp_private_repo
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Run EDA
+        run: python EDA.py --input temp_private_repo/data/ --output data/
+
+      - name: Clean up temporary private repo folder
+        run: rm -rf temp_private_repo
+
+      - name: Commit and push processed summary to Public Repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: update processed summary data"
+            git push
+          else
+            echo "No changes in processed data"
+          fi
