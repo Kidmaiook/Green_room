@@ -30,7 +30,7 @@ jobs:
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
 
       - name: Run EDA
-        run: python EDA.py --input data/ --output data/
+        run: python EDA.py --input temp_private_repo/data/ --output data/
 
       - name: Clean up temporary private repo folder
         run: rm -rf temp_private_repo
