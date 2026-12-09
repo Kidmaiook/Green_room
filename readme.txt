@@ -169,3 +169,24 @@ be regenerated in the same dark, site-matching style automatically.
 * downloads/green-room-data.zip is rebuilt by EDA.py (linked from About Us).
 * js/lang/*.js hold translations (en, th, es, de). To add a language, copy en.js and register it in js/i18n.js.
 * js/download.js adds PNG / SVG / CSV download buttons to every chart.
+
+
+RAW TWITCH DATA AND THE DOWNLOAD BUTTON
+-----------------------------------------
+The About page's "Download all data (ZIP)" bundle (downloads/green-room-data.zip) does NOT contain the
+raw Twitch snapshots. It has the aggregated tables built from them (games.csv, schedule_heatmap.csv,
+data.json, insights.json) plus the monthly Steam, GPU and game-store source files. The raw Twitch
+files stay in this project only, for running the scripts:
+    data/raw/twitch_streams/*.csv          snapshots not yet converted to monthly files
+    data/monthly/<month>/twitch/*.parquet  monthly Twitch snapshots
+
+
+STEAM LINKS AND CREDIT
+-----------------------
+build_steam_links.py
+    Adds each game's Steam appid and positive / negative review counts to data.json and rebuilds the
+    download bundle (EDA.py does this too at the end of a full run). The Call Sheet then links a
+    game's name and a "View on Steam" button to https://store.steampowered.com/app/<appid>/ so the
+    review numbers can be checked at the source. Games that exist only on Twitch have no Steam page
+    and get no link. Every page footer, and each section that uses Steam data, says
+    "Data source: Steam (for academic research)" (text key: common.data_source in js/lang/*.js).

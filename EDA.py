@@ -855,6 +855,40 @@ def build_game_recommendations(df_twitch_time, fact_table, game_info):
     return games_out
 
 
+def attach_steam_links(games, game_info, df_steam):
+    """Adds the Steam store id (appid) and the positive / negative review counts to every game that
+    can be matched, so the site can link each game back to its Steam store page
+    (https://store.steampowered.com/app/<appid>/) and show the review numbers with their source.
+    The id comes from the store data (Game_ID) first, then from the Steam player-count files.
+    Games that only exist on Twitch have no Steam page and get no link."""
+    ids = {}
+    if df_steam is not None and not df_steam.empty and 'appid' in df_steam.columns:
+        sd = df_steam.dropna(subset=['appid'])
+        for name, grp in sd.groupby(sd['game'].map(_normalize_name)):
+            ids[name] = int(grp['appid'].mode().iloc[0])
+    reviews = {}
+    if game_info is not None and not game_info.empty:
+        for _, row in game_info.iterrows():
+            key = _normalize_name(row['Game_Name'])
+            if pd.notna(row.get('Game_ID')):
+                ids[key] = int(row['Game_ID'])
+            reviews[key] = row
+    linked = 0
+    for g in games:
+        key = _normalize_name(g['game'])
+        if key in ids:
+            g['appid'] = ids[key]
+            linked += 1
+        row = reviews.get(key)
+        if row is not None:
+            pos, neg = row.get('Positive_review', np.nan), row.get('Negative_review', np.nan)
+            if pd.notna(pos):
+                g['positive_reviews'] = int(pos)
+            if pd.notna(neg):
+                g['negative_reviews'] = int(neg)
+    return linked
+
+
 def _safe_list(val):
     if val is None or (isinstance(val, float) and pd.isna(val)):
         return []
@@ -1410,7 +1444,7 @@ def build_download_bundle(games, schedule, gpu_market, out_zip):
     game_fields = ['game', 'opportunity_score', 'potential_score', 'avg_viewers', 'viewers_per_streamer',
                    'avg_concurrent_streamers', 'growth_pct', 'confidence', 'unique_streamers_seen', 'samples',
                    'best_day_utc', 'best_hour_utc', 'best_day_local', 'best_hour_local',
-                   'price', 'free', 'total_reviews', 'review_score', 'avg_current_players_steam']
+                   'price', 'free', 'appid', 'total_reviews', 'positive_reviews', 'review_score', 'avg_current_players_steam']
     heat_rows = []
     regions = {'ALL': schedule}
     regions.update(schedule.get('by_country', {}))
@@ -1426,11 +1460,17 @@ def build_download_bundle(games, schedule, gpu_market, out_zip):
         "games.csv                  one row per ranked game (same numbers as the Call Sheet)\n"
         "schedule_heatmap.csv       viewers-per-streamer per day x hour. clock=UTC or streamer-local;\n"
         "                           n = number of distinct snapshots behind the cell, ratio = mean of\n"
-        "                           (viewers / unique streamers) per snapshot. Missing day/hour rows =\n"
-        "                           the collector never ran in that slot.\n"
+        "                           (viewers / unique streamers) per snapshot, where every stream counts\n"
+        "                           in each hour it was live. A missing day/hour row = no snapshot had a\n"
+        "                           stream on air in that slot.\n"
         "gpu_monthly.csv           average tracked GPU price per month (USD)\n"
         "data.json / insights.json  the exact files the website reads\n"
-        "raw_monthly/               monthly source files (parquet): steam, twitch, gpu, game_data\n\n"
+        "raw_monthly/               monthly source files: steam, gpu, game_data (the raw Twitch\n"
+        "                           snapshots are not part of this download; the Twitch-derived\n"
+        "                           numbers are in games.csv, schedule_heatmap.csv and the JSON files).\n\n"
+        "DATA SOURCES: Steam (store and player counts) and Twitch (live stream snapshots), collected for\n"
+        "academic research. games.csv has the Steam appid; the store page is\n"
+        "https://store.steampowered.com/app/<appid>/\n\n"
         "TIME BASIS: snapshot_date/snapshot_time in raw_monthly are Thailand time (Asia/Bangkok, UTC+7).\n"
         "Subtract 7 hours to get UTC. All UTC day/hour values in the CSVs/JSON are already converted.\n"
     )
@@ -1443,8 +1483,21 @@ def build_download_bundle(games, schedule, gpu_market, out_zip):
             path = os.path.join(SITE_DIR, name)
             if os.path.exists(path):
                 z.write(path, name)
-        for f in glob.glob(os.path.join(MONTHLY_DIR, '*', '*', '*.parquet')):
+        # The raw Twitch snapshots are NOT offered for download; everything else is.
+        parquet_files = [f for f in glob.glob(os.path.join(MONTHLY_DIR, '*', '*', '*.parquet'))
+                         if os.path.basename(os.path.dirname(f)) != 'twitch']
+        for f in parquet_files:
             z.write(f, os.path.join('raw_monthly', os.path.relpath(f, MONTHLY_DIR)))
+        # Months not converted to parquet yet are still raw CSV snapshots (Steam, GPU).
+        for category, folders in RAW_DUMP_FOLDERS.items():
+            if category == 'twitch':
+                continue
+            covered = {m for m in (_month_from_path(f) for f in parquet_files if f'{os.sep}{category}{os.sep}' in f) if m}
+            for folder in folders:
+                for f in sorted(glob.glob(os.path.join(RAW_DIR, folder, '*.csv'))):
+                    month = _month_from_filename(os.path.basename(f))
+                    if month and month not in covered:
+                        z.write(f, os.path.join('raw_monthly', month, category, os.path.basename(f)))
     print(f"Wrote download bundle to {out_zip} ({os.path.getsize(out_zip)/1e6:.1f} MB)")
 
 
@@ -1650,6 +1703,7 @@ def run_analysis():
 
     print("Building game & schedule recommendations for the website...")
     games = build_game_recommendations(df_twitch_time, fact_table, game_info)
+    attach_steam_links(games, game_info, df_steam)
     games = compute_opportunity_scores(games)
     schedule = build_schedule_recommendations(df_twitch_time)
     export_schedule_periods(build_schedule_snapshots(df_twitch_time), generated_at,

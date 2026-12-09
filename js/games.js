@@ -115,6 +115,10 @@ function renderGames() {
 }
 
 /* ---------------- Modal ---------------- */
+function escHtmlText(str) {
+  return String(str).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+}
+
 function openModal(gameName) {
   const g = DATA.games.find(x => x.game === gameName);
   if (!g) return;
@@ -122,10 +126,31 @@ function openModal(gameName) {
   modalMode = 'utc';
   document.querySelectorAll('#modalModeToggle button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'utc'));
 
-  document.getElementById('modalTitle').textContent = g.game;
+  /* Link back to the game's Steam store page (the source of the review numbers) so people can check
+     them at the origin. Opens in a new tab; no nofollow. Games without a Steam id get no link. */
+  const steamUrl = g.appid ? `https://store.steampowered.com/app/${g.appid}/` : null;
+  const titleEl = document.getElementById('modalTitle');
+  if (steamUrl) {
+    titleEl.innerHTML = `<a class="steam-title-link" href="${steamUrl}" target="_blank" rel="noopener" title="${t('games.modal.view_steam')}">${escHtmlText(g.game)}</a>`;
+  } else {
+    titleEl.textContent = g.game;
+  }
+
+  let reviewsText = g.total_reviews ? t('games.modal.reviews', { n: fmt(g.total_reviews) }) : '';
+  if (g.positive_reviews != null) {
+    const base = g.negative_reviews != null ? g.positive_reviews + g.negative_reviews : g.total_reviews;
+    const pct = base ? Math.round((g.positive_reviews / base) * 100) : null;
+    if (pct != null) reviewsText += ' · ' + t('games.modal.positive', { pos: fmt(g.positive_reviews), pct });
+  }
   document.getElementById('modalSub').textContent = g.review_score_desc
-    ? t('games.modal.sub', { desc: g.review_score_desc, reviews: g.total_reviews ? t('games.modal.reviews', { n: fmt(g.total_reviews) }) : '' })
+    ? t('games.modal.sub', { desc: g.review_score_desc, reviews: reviewsText })
     : t('games.modal.unmatched');
+
+  const steamBox = document.getElementById('modalSteam');
+  steamBox.innerHTML = steamUrl
+    ? `<a class="steam-btn" href="${steamUrl}" target="_blank" rel="noopener">${t('games.modal.view_steam')}</a>
+       <span class="steam-note">${t('games.modal.steam_note')}</span>`
+    : '';
 
   renderModalStats();
   document.getElementById('modalBackdrop').classList.add('open');

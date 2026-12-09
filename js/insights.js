@@ -286,6 +286,9 @@ function scopeLine(kind) {
   return html;
 }
 
+/* Charts built from Steam data (player counts, reviews) carry the source credit. */
+const STEAM_CHARTS = new Set(['q1', 'q2', 'q3', 'q8']);
+
 function chartBlockHtml(key, title, inner, extra = '') {
   return `<div class="insight-block" data-chart-key="${key}">${inner.svg}
     <div>
@@ -293,6 +296,7 @@ function chartBlockHtml(key, title, inner, extra = '') {
       ${scopeLine('period')}
       <p>${inner.desc ? escapeHtml(inner.desc) : t('ins.no_desc')}</p>
       ${extra}
+      ${STEAM_CHARTS.has(key) ? `<p class="data-credit">${t('common.data_source')}</p>` : ''}
     </div>
   </div>`;
 }
