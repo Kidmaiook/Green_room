@@ -28,6 +28,10 @@ jobs:
       - name: Install dependencies
         run: |
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+      - name: Prepare raw data path for EDA
+        run: |
+          mkdir -p data
+          cp -rn temp_private_repo/data/. data/
 
       - name: Run EDA
         run: python EDA.py --input temp_private_repo/data/ --output data/
