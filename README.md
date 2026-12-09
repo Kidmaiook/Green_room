@@ -1,5 +1,6 @@
 # Green Room — Data-Driven Gaming Trend Analysis
 
+webpage link : [a link](https://kidmaiook.github.io/Green_room/)
 Green Room is a senior graduation project from the College of Computing, Prince of Songkla University
 (Phuket Campus). It analyzes real Steam player counts and Twitch stream snapshots (plus a look at the GPU
 market) to help streamers and content creators decide **what to play and when to go live**, backed by
