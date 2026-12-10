@@ -1,6 +1,7 @@
 /* schedule_periods.json (per-snapshot data) is optional here: it only powers the "Latest snapshot"
    view of the on-air card. */
 let HOME_PERIODS = null;
+let onairClock = 'stream';        // hour bars on: 'stream' (each stream's own local time, default) | 'utc' (UTC+0) | 'local' (the visitor's own clock)
 let onairMode = 'typical';        // 'typical' = statistics from all past data | 'latest' = the newest snapshot only
 const periodsFile = fetch('schedule_periods.json').then(r => (r.ok ? r.json() : null)).catch(() => null);
 
@@ -33,14 +34,47 @@ function latestSnapshotInfo() {
   if (!HOME_PERIODS) return null;
   const snaps = HOME_PERIODS.snapshots;
   const [date, utcDay, utcHour, rows] = snaps[snaps.length - 1];
-  const cells = new Map();
-  rows.forEach(([, , , ud, uh, v, st]) => {
+  const cells = new Map();        // UTC weekday x hour -> [viewers, streamers]
+  const localHours = new Map();   // each stream's OWN local hour of day -> [viewers, streamers]
+  rows.forEach(([, , lh, ud, uh, v, st]) => {
     const k = ud * 24 + uh;
     const a = cells.get(k) || [0, 0];
     a[0] += v; a[1] += st;
     cells.set(k, a);
+    const b = localHours.get(lh) || [0, 0];
+    b[0] += v; b[1] += st;
+    localHours.set(lh, b);
   });
-  return { date, utcDay, utcHour, cells };
+  return { date, utcDay, utcHour, cells, localHours };
+}
+
+/* Per snapshot, viewers per streamer for each streamer-local hour of day -- the readings the Latest
+   snapshot / stream-local view is judged against (like with like). */
+let _localHourReadings = null;
+function localHourReadings() {
+  if (_localHourReadings) return _localHourReadings;
+  const out = [];
+  HOME_PERIODS.snapshots.forEach(([, , , rows]) => {
+    const hours = new Map();
+    rows.forEach(([, , lh, , , v, st]) => {
+      const a = hours.get(lh) || [0, 0];
+      a[0] += v; a[1] += st;
+      hours.set(lh, a);
+    });
+    hours.forEach(([v, st]) => { if (st > 0) out.push(v / st); });
+  });
+  _localHourReadings = out.sort((a, b) => a - b);
+  return _localHourReadings;
+}
+
+/* The real instant (ms) of the latest pull's UTC hour. The snapshot file stores the collector's date
+   (Bangkok, UTC+7) plus the UTC weekday + hour, so the UTC date is that date, or the day before when
+   the Bangkok clock has already rolled over. Returns null if it doesn't line up with the weekday. */
+function latestPullInstant(latest) {
+  const [y, m, d] = latest.date.split('-').map(Number);
+  let ms = Date.UTC(y, m - 1, d, latest.utcHour);
+  if (latest.utcHour + 7 >= 24) ms -= 86400000;
+  return ((new Date(ms).getUTCDay() + 6) % 7) === latest.utcDay ? ms : null;
 }
 
 /* Every individual snapshot-hour reading (viewers per streamer in one pull, one hour slot). A single
@@ -171,33 +205,87 @@ function renderOnAir(DATA) {
       <span class="mzl good"><i></i><b>${t('onair.zone.good')}</b> ${t('onair.zone_range.good', { b: r0(t2) })}</span>
     </div>`;
 
-  // One bar per hour: today's typical profile, or the 24 hours up to the latest pull.
+  // One bar per hour. Three ways to read the clock (the toggle above the bars):
+  //  - stream local time (default): every stream on ITS OWN local clock (estimated from its broadcast
+  //    language), i.e. the Signal Board's "Time of day (local)" table. There is no single "now" here.
+  //  - UTC+0: the UTC weekday x hour table, with the current UTC hour marked.
+  //  - your clock: your own calendar day, each local hour looked up at the UTC slot it falls on.
+  const mode = onairClock;
+  const todHeat = ((DATA.schedule || {}).time_of_day || {}).heatmap || [];
+  const pctCuts = sortedVals => {
+    const qq = p => sortedVals[Math.min(sortedVals.length - 1, Math.floor(p * (sortedVals.length - 1)))];
+    return { t1: qq(0.33), t2: qq(0.66), hi: sortedVals[sortedVals.length - 1] };
+  };
+  let barCuts = { t1, t2, hi };                // colours / heights follow the table being shown
   let slots;
-  if (latest) {
+  if (mode === 'stream') {
+    if (latest) {
+      barCuts = pctCuts(localHourReadings());
+      slots = Array.from({ length: 24 }, (_, h) => {
+        const c = latest.localHours.get(h);
+        return { h, c: c && c[1] > 0 ? { ratio: c[0] / c[1], n: 1 } : null, isNow: false };
+      });
+    } else {
+      const vals = todHeat.map(x => x.ratio).filter(v => typeof v === 'number').sort((a, b) => a - b);
+      if (vals.length) barCuts = pctCuts(vals);
+      const localDayName = DAY_ORDER[(now.getDay() + 6) % 7];
+      slots = Array.from({ length: 24 }, (_, h) => ({
+        h, c: todHeat.find(x => x.day === localDayName && x.hour === h) || null, isNow: false,
+      }));
+    }
+  } else if (latest) {
     const pullIdx = latest.utcDay * 24 + latest.utcHour;
+    const pullInstant = mode === 'local' ? latestPullInstant(latest) : null;
     slots = Array.from({ length: 24 }, (_, i) => {
-      const idx = (pullIdx - (23 - i) + 168) % 168;
+      const back = 23 - i;
+      const idx = (pullIdx - back + 168) % 168;
       const c = latest.cells.get(idx);
-      return { h: idx % 24, c: c ? { ratio: c[0] / c[1], n: 1 } : null, isNow: i === 23 };
+      const label = pullInstant ? new Date(pullInstant - back * 3600000).getHours() : idx % 24;
+      return { h: label, c: c ? { ratio: c[0] / c[1], n: 1 } : null, isNow: i === 23 };
+    });
+  } else if (mode === 'local') {
+    const y = now.getFullYear(), mo = now.getMonth(), d = now.getDate();
+    slots = Array.from({ length: 24 }, (_, h) => {
+      const inst = new Date(y, mo, d, h);
+      const dn = DAY_ORDER[(inst.getUTCDay() + 6) % 7], uh = inst.getUTCHours();
+      return { h, c: heat.find(x => x.day === dn && x.hour === uh) || null, isNow: h === now.getHours() };
     });
   } else {
     slots = Array.from({ length: 24 }, (_, h) => ({
       h, c: heat.find(x => x.day === dayName && x.hour === h) || null, isNow: h === utcHour,
     }));
   }
+  const zoneAt = v => (v >= barCuts.t2 ? 'good' : v >= barCuts.t1 ? 'mid' : 'low');
+  const clockName = mode === 'stream' ? t('onair.clock_stream_short') : mode === 'local' ? t('onair.clock_local_short') : 'UTC';
   const bars = slots.map(({ h, c, isNow }) => {
     const hs = String(h).padStart(2, '0');
     if (!c) {
-      return `<div class="today-bar nodata${isNow ? ' now' : ''}" data-tip="${hs}:00 UTC — ${t('onair.today_nodata')}"><span style="height:100%"></span></div>`;
+      return `<div class="today-bar nodata${isNow ? ' now' : ''}" data-tip="${hs}:00 ${clockName} — ${t('onair.today_nodata')}"><span style="height:100%"></span></div>`;
     }
-    const z = zoneOf(c.ratio);
-    const tip = t('onair.today_tip', { hour: hs, ratio: r0(c.ratio), zone: t('onair.zone.' + z), n: c.n });
-    return `<div class="today-bar ${z}${isNow ? ' now' : ''}" data-tip="${tip}"><span style="height:${Math.max(8, Math.min(100, (c.ratio / hi) * 100))}%"></span></div>`;
+    const z = zoneAt(c.ratio);
+    const tip = t('onair.today_tip', { hour: hs, clock: clockName, ratio: r0(c.ratio), zone: t('onair.zone.' + z), n: c.n });
+    return `<div class="today-bar ${z}${isNow ? ' now' : ''}" data-tip="${tip}"><span style="height:${Math.max(8, Math.min(100, (c.ratio / barCuts.hi) * 100))}%"></span></div>`;
   }).join('');
   const labels = slots.map(({ h }) => `<i>${h % 6 === 0 ? h : ''}</i>`).join('');
+  const localDay = dayLabel(DAY_ORDER[(now.getDay() + 6) % 7]);
+  const title = latest
+    ? t(mode === 'stream' ? 'onair.latest_title_stream' : mode === 'local' ? 'onair.latest_title_local' : 'onair.latest_title')
+    : mode === 'stream' ? t('onair.today_title_stream', { day: localDay })
+    : t(mode === 'local' ? 'onair.today_title_local' : 'onair.today_title', { day: mode === 'local' ? localDay : dayLabel(dayName) });
+  const tzAbbr = (new Date().toLocaleTimeString([], { timeZoneName: 'short' }).split(' ').pop()) || '';
+  const clockToggle = `<div class="chart-toggle-row today-clock">`
+    + [['stream', t('onair.clock_stream')], ['utc', t('onair.clock_utc')],
+       ['local', `${t('onair.clock_local')}${tzAbbr ? ' (' + tzAbbr + ')' : ''}`]].map(([m, label]) =>
+      `<button type="button" class="chart-toggle-btn${m === mode ? ' active' : ''}" data-clock="${m}">${label}</button>`).join('')
+    + `</div>`;
   const todayHost = document.getElementById('onairToday');
-  todayHost.innerHTML = `<div class="meter-title">${latest ? t('onair.latest_title') : t('onair.today_title', { day: dayLabel(dayName) })}</div>
-    <div class="today-bars">${bars}</div><div class="today-labels mono">${labels}</div>`;
+  todayHost.innerHTML = `<div class="today-head"><div class="meter-title">${title}</div>${clockToggle}</div>
+    <div class="today-bars">${bars}</div><div class="today-labels mono">${labels}</div>
+    ${mode === 'stream' ? `<p class="today-note">${t('onair.stream_note')}</p>` : ''}`;
+  todayHost.querySelectorAll('[data-clock]').forEach(btn => btn.addEventListener('click', () => {
+    onairClock = btn.dataset.clock;
+    renderOnAir(DATA);
+  }));
   initChartInteractivity(todayHost);
 }
 

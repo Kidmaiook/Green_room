@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 import pandas as pd
-from scipy.stats import pearsonr, zscore
+from scipy.stats import linregress, pearsonr, zscore
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, r2_score
 import matplotlib
@@ -681,6 +681,18 @@ def viewer_distribution(df_time, label, out_dir):
     return desc
 
 
+def q1_trend(fact_subset):
+    """Least-squares line (viewers = intercept + slope x Steam players) over ALL matched rows of this
+    slice -- not just the 600 dots drawn -- for the red trend line on the Steam vs Twitch chart."""
+    try:
+        fit = linregress(fact_subset['current_players'], fact_subset['viewer_count'])
+        if np.isfinite(fit.slope) and np.isfinite(fit.intercept):
+            return {'slope': float(fit.slope), 'intercept': float(fit.intercept)}
+    except Exception:
+        pass
+    return {}
+
+
 def compute_chart_data(fact_subset, twitch_subset, game_info, fit_ml=True):
     """Lightweight, JSON-serializable numbers behind the interactive charts
     (q1, q2, q3, q6, q8, viewer distribution) -- the client renders these as
@@ -702,6 +714,7 @@ def compute_chart_data(fact_subset, twitch_subset, game_info, fit_ml=True):
                 'r': round(float(r_val), 4),
                 'p': float(p_val),
                 'n': int(len(fact_subset)),
+                **q1_trend(fact_subset),
             }
         except Exception:
             pass

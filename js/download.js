@@ -172,9 +172,21 @@ const GRDownload = (() => {
     return [header, ...rows];
   }
 
+  /* The chart's own <svg>. The host also contains the little arrow icon of the Download button (and
+     other toolbar buttons), which comes FIRST in the page, so a plain "first svg" picks the icon
+     and the export shows the button instead of the graph. Skip anything inside the toolbar/buttons
+     and prefer the zoom wrapper / mini-chart, falling back to the biggest remaining svg. */
+  function chartSvg(host) {
+    const ok = el => !el.closest('.dl-wrap, .chart-tools, button');
+    const pick = sel => Array.from(host.querySelectorAll(sel)).find(ok);
+    const area = el => { const r = el.getBoundingClientRect(); return r.width * r.height; };
+    return pick('.chart-zoom-wrap svg') || pick('svg.mini-chart')
+      || Array.from(host.querySelectorAll('svg')).filter(ok).sort((a, b) => area(b) - area(a))[0] || null;
+  }
+
   /* attach(host, opts): adds a "Download" button + menu to the top-left of a chart host.
      opts.title/subtitle: strings (or functions returning strings) for PNG header.
-     opts.svg: function returning the <svg> to export (defaults to the first chart svg in host).
+     opts.svg: function returning the <svg> to export (defaults to the chart's svg, see chartSvg).
      opts.png / opts.csv: override exporters (used by the schedule heatmap). */
   function attach(host, opts = {}) {
     if (!host || host.querySelector(':scope > .dl-wrap, :scope > .chart-tools .dl-wrap')) return;
@@ -228,7 +240,7 @@ const GRDownload = (() => {
           saveBlob(await opts.png({ title, subtitle }), base + '.png');
           return;
         }
-        const svg = opts.svg ? opts.svg() : host.querySelector('.chart-zoom-wrap svg, svg.mini-chart, svg');
+        const svg = opts.svg ? opts.svg() : chartSvg(host);
         if (!svg) return;
         if (fmtKey === 'svg') {
           saveBlob(new Blob([svgString(svg, cssVar('--panel', '#192124')).text], { type: 'image/svg+xml' }), base + '.svg');

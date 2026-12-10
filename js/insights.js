@@ -426,13 +426,18 @@ function emptyChart() {
   return `<div class="empty-state">${t('ins.no_chart')}</div>`;
 }
 
+/* p-values are shown as "= 0.0123" or, when tiny, "< 0.001" (never as 0 or in scientific notation). */
+function formatP(p) {
+  return p < 0.001 ? '< 0.001' : '= ' + p.toFixed(p < 0.01 ? 4 : 3);
+}
+
 function scatterBlock(d, periodLabel) {
   if (!d || !d.points || !d.points.length) return { svg: emptyChart(), desc: null };
   const strength = t(Math.abs(d.r) > 0.7 ? 'ins.q1.strong' : Math.abs(d.r) > 0.4 ? 'ins.q1.moderate' : 'ins.q1.weak');
   const direction = t(d.r > 0 ? 'ins.q1.up' : 'ins.q1.down');
   const sig = t(d.p < 0.05 ? 'ins.q1.real' : 'ins.q1.noise');
-  const desc = t('ins.q1.desc', { strength, r: d.r.toFixed(2), period: periodLabel, direction, n: fmt(d.n), sig, p: d.p < 0.0001 ? d.p.toExponential(2) : d.p.toFixed(4) });
-  return { svg: chartWrap(svgScatterChart(d.points)), desc };
+  const desc = t('ins.q1.desc', { strength, r: d.r.toFixed(2), period: periodLabel, direction, n: fmt(d.n), sig, p: formatP(d.p) });
+  return { svg: chartWrap(svgScatterChart(d.points, d)), desc };
 }
 
 function q2Block(d, periodLabel) {
@@ -816,7 +821,22 @@ function svgLineChart(labels, values, opts = {}) {
   </svg>`;
 }
 
-function svgScatterChart(points) {
+/* End points of the least-squares line, clipped to the plot box (null if it never enters it). */
+function trendEndpoints(d, maxX, maxY) {
+  if (!d || d.slope == null || d.intercept == null) return null;
+  const f = x => d.intercept + d.slope * x;
+  let x1 = 0, x2 = maxX, y1 = f(x1), y2 = f(x2);
+  if (d.slope !== 0) {
+    const xAt = y => (y - d.intercept) / d.slope;
+    if (y1 < 0) { x1 = xAt(0); y1 = 0; } else if (y1 > maxY) { x1 = xAt(maxY); y1 = maxY; }
+    if (y2 < 0) { x2 = xAt(0); y2 = 0; } else if (y2 > maxY) { x2 = xAt(maxY); y2 = maxY; }
+  } else if (y1 < 0 || y1 > maxY) {
+    return null;
+  }
+  return x1 < x2 ? { x1, y1, x2, y2 } : null;
+}
+
+function svgScatterChart(points, stats) {
   const width = 560, height = 260;
   if (!points.length) return `<svg viewBox="0 0 ${width} ${height}" class="mini-chart"></svg>`;
   const maxX = Math.max(...points.map(p => p.x)) * 1.05 || 1;
@@ -844,8 +864,34 @@ function svgScatterChart(points) {
     const tip = `<strong>${escapeHtml(p.game)}</strong><br>${t('ins.q1.tip_x')}: ${fmt(Math.round(p.x))}<br>${t('ins.q1.tip_y')}: ${fmt(Math.round(p.y))}`;
     return `<circle cx="${px(p.x).toFixed(1)}" cy="${py(p.y).toFixed(1)}" r="3.5" fill="var(--cue)" fill-opacity="0.65" data-tip="${escAttr(tip)}" data-game="${escAttr(p.game)}"/>`;
   }).join('');
+  // Red least-squares trend line, fitted on every matched row (not just the dots drawn).
+  const tr = trendEndpoints(stats, maxX, maxY);
+  const trend = tr
+    ? `<line class="trend-line" x1="${px(tr.x1).toFixed(1)}" y1="${py(tr.y1).toFixed(1)}" x2="${px(tr.x2).toFixed(1)}" y2="${py(tr.y2).toFixed(1)}"/>`
+    : '';
+  // Correlation, p-value and sample size, written on the chart itself.
+  let box = '';
+  if (stats && typeof stats.r === 'number' && typeof stats.p === 'number') {
+    const lines = [
+      t('ins.q1.box_r', { r: stats.r.toFixed(3) }),
+      t('ins.q1.box_p', { p: formatP(stats.p) }),
+      t('ins.q1.box_n', { n: fmt(stats.n) }),
+    ];
+    const trendLabel = tr ? t('ins.q1.trend') : null;
+    const rows = lines.length + (trendLabel ? 1 : 0);
+    const longest = Math.max(...lines.map(l => l.length), trendLabel ? trendLabel.length + 4 : 0);
+    const bw = Math.min(innerW - 16, Math.round(longest * 6.4 + 22)), bh = rows * 16 + 12;
+    const bx = padL + 8, by = padT + 6;
+    box = `<g class="scatter-stats"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6"/>`
+      + lines.map((l, i) => `<text x="${bx + 10}" y="${by + 18 + i * 16}">${escapeHtml(l)}</text>`).join('')
+      + (trendLabel
+        ? `<line class="trend-line" x1="${bx + 10}" x2="${bx + 28}" y1="${by + 14 + lines.length * 16}" y2="${by + 14 + lines.length * 16}"/>`
+          + `<text x="${bx + 34}" y="${by + 18 + lines.length * 16}">${escapeHtml(trendLabel)}</text>`
+        : '')
+      + `</g>`;
+  }
   return `<svg viewBox="0 0 ${width} ${height}" class="mini-chart" preserveAspectRatio="xMidYMid meet">
-    ${grid}${xticks}${dots}
+    ${grid}${xticks}${dots}${trend}${box}
     <text x="${(width / 2).toFixed(1)}" y="${height - 4}" text-anchor="middle" class="chart-axis-label">${t('ins.q1.x')}</text>
   </svg>`;
 }

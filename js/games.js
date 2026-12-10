@@ -106,12 +106,32 @@ function renderGames() {
         <div><span class="k">${t('games.card.slot')}</span><br><span class="v">${g.best_day_utc ? dayShortLabel(g.best_day_utc) : '—'} ${g.best_hour_utc != null ? g.best_hour_utc + ':00' : ''}</span></div>
       </div>
       <div class="confidence-note">${t('games.card.based_on', { samples: fmt(g.samples), streamers: fmt(g.unique_streamers_seen) })}</div>
+      ${(() => { const sl = steamLink(g); return sl ? `<div class="card-links"><a class="card-steam" href="${sl.url}" target="_blank" rel="noopener">${t(sl.direct ? 'games.card.steam' : 'games.card.steam_search')}</a></div>` : ''; })()}
     </div>`;
   }).join('');
 
   grid.querySelectorAll('.card').forEach(card => {
-    card.addEventListener('click', () => openModal(decodeURIComponent(card.dataset.game)));
+    card.addEventListener('click', e => {
+      if (e.target.closest('a')) return;      // the Steam link opens Steam, not the detail window
+      openModal(decodeURIComponent(card.dataset.game));
+    });
   });
+}
+
+/* ---------------- Steam links ---------------- */
+/* Twitch categories that are not games (events, chat, creative...) have no Steam page to link to. */
+const NON_STEAM = new Set(['just chatting', 'irl', 'slots', 'special events', 'science & technology', 'tabletop rpgs',
+  'music', 'asmr', 'art', 'sports', 'talk shows & podcasts', 'politics', 'travel & outdoors', 'food & drink',
+  'makers & diy', 'fitness & health', 'pools, hot tubs & beaches', 'always on', 'just sleeping', 'crypto',
+  'animals, aquariums, and zoos', 'software and game development', 'games + demos', 'streamer games',
+  'streamer university', 'zevent', 'kings league', 'qsmp', 'creatorsmp', 'zlan']);
+
+/* A game with a matched Steam id links straight to its store page. Otherwise (the title could not be
+   matched automatically) it links to a Steam store SEARCH for the name, labelled as a search. */
+function steamLink(g) {
+  if (g.appid) return { url: `https://store.steampowered.com/app/${g.appid}/`, direct: true };
+  if (NON_STEAM.has(String(g.game).toLowerCase())) return null;
+  return { url: `https://store.steampowered.com/search/?term=${encodeURIComponent(g.game)}`, direct: false };
 }
 
 /* ---------------- Modal ---------------- */
@@ -147,10 +167,12 @@ function openModal(gameName) {
     : t('games.modal.unmatched');
 
   const steamBox = document.getElementById('modalSteam');
-  steamBox.innerHTML = steamUrl
-    ? `<a class="steam-btn" href="${steamUrl}" target="_blank" rel="noopener">${t('games.modal.view_steam')}</a>
+  const sl = steamLink(g);
+  steamBox.innerHTML = !sl ? '' : sl.direct
+    ? `<a class="steam-btn" href="${sl.url}" target="_blank" rel="noopener">${t('games.modal.view_steam')}</a>
        <span class="steam-note">${t('games.modal.steam_note')}</span>`
-    : '';
+    : `<a class="steam-btn" href="${sl.url}" target="_blank" rel="noopener">${t('games.modal.search_steam')}</a>
+       <span class="steam-note">${t('games.modal.steam_search_note')}</span>`;
 
   renderModalStats();
   document.getElementById('modalBackdrop').classList.add('open');
